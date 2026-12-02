@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -480,6 +481,55 @@ body{
 @media(prefers-reduced-motion:reduce){
     .glitzer,.staub,.klick-flash{display:none!important}
 }
+/* Discord: Hover- und Touch-Effekt wie bei Aby's Flo Post */
+.social-media .discord-icon {
+    display:flex;
+    align-items:center;
+    text-decoration:none;
+    cursor:pointer;
+    touch-action:none;
+    -webkit-tap-highlight-color:transparent;
+    -webkit-touch-callout:none;
+    user-select:none;
+    -webkit-user-select:none;
+}
+.social-media img {
+    display:block;
+    width:clamp(2rem,4vw,2.5rem);
+    height:clamp(2rem,4vw,2.5rem);
+    object-fit:contain;
+    pointer-events:none;
+    -webkit-user-drag:none;
+    transition:transform .3s ease,filter .3s ease;
+}
+@media(hover:hover) and (pointer:fine) {
+    .social-media .discord-icon:hover img { transform:scale(1.2);filter:brightness(1.25) drop-shadow(0 0 6px #30e3ff) drop-shadow(0 0 14px #9d4dff) }
+}
+.social-media .discord-icon.touch-gehalten img { transform:scale(1.2);filter:brightness(1.25) drop-shadow(0 0 6px #30e3ff) drop-shadow(0 0 14px #9d4dff) }
+.social-media .discord-icon:focus-visible {outline:2px solid #30e3ff;outline-offset:3px;}
+.social-media .discord-icon .hover-label {
+    display:none;
+    position:absolute;
+    left:50%;
+    transform:translateX(-50%);
+    top:calc(100% - 25px);
+    margin:0;
+    color:#65fff3;
+    font-weight:bold;
+    white-space:nowrap;
+    pointer-events:none;
+}
+@media(hover:hover) and (pointer:fine) {
+    .social-media .discord-icon:hover .hover-label {display:block;}
+}
+.social-media .discord-icon.touch-gehalten .hover-label,
+.social-media .discord-icon:focus-visible .hover-label {display:block;}
+@media(prefers-reduced-motion:reduce) {
+    .social-media img {transition:none!important;transform:none!important;}
+}
+
+
+.social-media .discord-icon {border:0;padding:0;margin:0;background:transparent;font:inherit;}
 </style>
 </head>
 
@@ -495,12 +545,10 @@ body{
 
 <div class="social-media">
     <span>Social Media:</span>
-
-    
-
-    
-
-    
+    <button type="button" class="discord-icon" data-url="" aria-label="Discord">
+        <img src="Discord.png" alt="Discord" draggable="false">
+        <span class="hover-label">Discord</span>
+    </button>
 </div>
 
 <script>
@@ -1082,6 +1130,50 @@ function createExplosionStaub(x, y) {
     }, duration + 60);
 }
 
+/* Dauerhafter Touch-Hover wie beim Flo-Post-Icon; Discord-Link beim Loslassen. */
+const discordIcon = document.querySelector('.discord-icon');
+const aktiveDiscordTouches = new Set();
+discordIcon.addEventListener('contextmenu', e => e.preventDefault());
+discordIcon.addEventListener('dragstart', e => e.preventDefault());
+discordIcon.addEventListener('touchstart', e => {
+    if (e.cancelable) e.preventDefault();
+    for (const t of e.changedTouches) {
+        aktiveDiscordTouches.add(t.identifier);
+        klickEffekt(t.clientX, t.clientY);
+    }
+    discordIcon.classList.add('touch-gehalten');
+}, {passive:false});
+document.addEventListener('touchmove', e => {
+    if ([...e.changedTouches].some(t => aktiveDiscordTouches.has(t.identifier)) && e.cancelable) e.preventDefault();
+}, {passive:false});
+function discordTouchLoslassen(e) {
+    let aktiv = false;
+    let innen = false;
+    const r = discordIcon.getBoundingClientRect();
+    for (const t of e.changedTouches) {
+        if (!aktiveDiscordTouches.delete(t.identifier)) continue;
+        aktiv = true;
+        innen ||= t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom;
+    }
+    if (!aktiv) return;
+    if (e.cancelable) e.preventDefault();
+    if (!aktiveDiscordTouches.size) {
+        discordIcon.classList.remove('touch-gehalten');
+        if (e.type === 'touchend' && innen) discordOeffnen();
+    }
+}
+document.addEventListener('touchend', discordTouchLoslassen, {passive:false});
+document.addEventListener('touchcancel', discordTouchLoslassen, {passive:false});
+function discordTouchReset() {aktiveDiscordTouches.clear();discordIcon.classList.remove('touch-gehalten');}
+window.addEventListener('blur', discordTouchReset);
+document.addEventListener('visibilitychange', () => {if(document.hidden) discordTouchReset();});
+
+
+function discordOeffnen() {
+    const ziel = discordIcon.dataset.url.trim();
+    if (ziel) window.open(ziel, "_blank", "noopener,noreferrer");
+}
+discordIcon.addEventListener("click", discordOeffnen);
 </script>
 </body>
 </html>
